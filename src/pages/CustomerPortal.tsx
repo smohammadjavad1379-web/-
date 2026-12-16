@@ -50,12 +50,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       try {
         if (selectedOrderId) {
           const res = await api.getMyOrder(selectedOrderId);
-          if (!cancelled) setActiveOrder(res.order);
+          if (!cancelled) setActiveOrder(res?.order ?? null);
         } else {
           const [ordRes, ntfRes] = await Promise.all([api.getMyOrders(), api.getCustomerNotifications()]);
           if (!cancelled) {
-            setOrders(ordRes.orders);
-            setNotifications(ntfRes.notifications);
+            setOrders(Array.isArray(ordRes?.orders) ? ordRes.orders : []);
+            setNotifications(Array.isArray(ntfRes?.notifications) ? ntfRes.notifications : []);
             setActiveOrder(null);
           }
         }
@@ -262,13 +262,13 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             {/* Design Proof Versions & Customer Approval */}
             <div className="bg-white border border-[#E5DDD0] rounded-2xl p-6 space-y-4">
               <h2 className="text-lg font-bold text-[#143D33]">نسخه‌های پیش‌طرح و تأیید نهایی چاپ</h2>
-              {activeOrder.designVersions.length === 0 ? (
+              {(activeOrder.designVersions || []).length === 0 ? (
                 <p className="text-sm text-[#4E5E57]">
                   هنوز نمونه پیش‌طرحی توسط طراح بارگذاری نشده است. پس از آماده‌سازی، پیش‌طرح در همین بخش برای بررسی و تأیید شما نمایش داده می‌شود.
                 </p>
               ) : (
                 <div className="space-y-4">
-                  {activeOrder.designVersions.map((ver) => (
+                  {(activeOrder.designVersions || []).map((ver) => (
                     <div
                       key={ver.version}
                       className="border border-[#E5DDD0] rounded-xl p-4 bg-[#FBF8F3] space-y-3"
@@ -360,7 +360,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="bg-white border border-[#E5DDD0] rounded-2xl p-6 space-y-3 text-sm">
                 <h2 className="font-bold text-[#143D33] border-b border-[#F0EAE0] pb-2">اقلام سفارش</h2>
-                {activeOrder.items.map((item, idx) => (
+                {(activeOrder.items || []).map((item, idx) => (
                   <div key={idx} className="pb-3 border-b border-[#F0EAE0] last:border-b-0 space-y-1">
                     <div className="flex justify-between font-semibold">
                       <span>{item.name}</span>
@@ -369,7 +369,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     <p className="text-xs text-[#8C7B65] tabular-nums" dir="ltr">
                       {item.sku}
                     </p>
-                    <p className="text-xs text-[#4E5E57]">{Object.values(item.selectedOptions).join(' · ')}</p>
+                    <p className="text-xs text-[#4E5E57]">{Object.values(item.selectedOptions || {}).join(' · ')}</p>
                     <p className="text-xs font-medium text-[#143D33] tabular-nums">
                       {item.lineTotal !== null ? formatToman(item.lineTotal) : 'نیازمند اعلام قیمت'}
                     </p>
@@ -410,7 +410,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             <div className="bg-white border border-[#E5DDD0] rounded-2xl p-6 space-y-4">
               <h2 className="font-bold text-[#143D33]">تاریخچه وضعیت و پیام‌های فروشگاه</h2>
               <div className="space-y-3">
-                {activeOrder.statusHistory.map((h, i) => (
+                {(activeOrder.statusHistory || []).map((h, i) => (
                   <div key={i} className="flex flex-wrap items-start justify-between gap-2 text-xs border-b border-[#F0EAE0] pb-2.5">
                     <div>
                       <span className="font-bold text-[#143D33]">{ORDER_STATUS_LABELS[h.status]}</span>
@@ -420,10 +420,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   </div>
                 ))}
               </div>
-              {activeOrder.notes.length > 0 && (
+              {(activeOrder.notes || []).length > 0 && (
                 <div className="pt-2 space-y-2">
                   <h3 className="text-xs font-bold text-[#8C7B65]">پیام‌های ثبت‌شده:</h3>
-                  {activeOrder.notes.map((n) => (
+                  {(activeOrder.notes || []).map((n) => (
                     <div key={n.id} className="rounded-lg bg-[#FBF8F3] border border-[#E5DDD0] p-3 text-xs space-y-1">
                       <div className="flex justify-between text-[#8C7B65]">
                         <span>{n.authorName}</span>
@@ -479,7 +479,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 <div key={i} className="h-28 bg-white border border-[#E5DDD0] rounded-xl animate-pulse" />
               ))}
             </div>
-          ) : orders.length === 0 ? (
+          ) : (orders || []).length === 0 ? (
             <div className="bg-white border border-[#E5DDD0] rounded-2xl p-10 text-center space-y-3">
               <p className="text-base font-semibold text-[#142620]">هنوز سفارشی با این شماره موبایل ثبت نکرده‌اید.</p>
               <button
@@ -492,7 +492,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
-              {orders.map((order) => (
+              {(orders || []).map((order) => (
                 <div
                   key={order.id}
                   className="bg-white border border-[#E5DDD0] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -503,9 +503,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         {order.orderNumber}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>مراسم: {toPersianDigits(order.ceremonyInfo.weddingDateJalali)}</span>
+                      <span>مراسم: {toPersianDigits(order.ceremonyInfo?.weddingDateJalali || '—')}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{toPersianDigits(order.items.length)} ردیف</span>
+                      <span>{toPersianDigits((order.items || []).length)} ردیف</span>
                     </div>
                     <h3 className="text-base font-bold text-[#142620]">
                       {order.ceremonyInfo.brideName} و {order.ceremonyInfo.groomName}
@@ -577,7 +577,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               <p className="text-xs text-[#4E5E57]">اعلان جدیدی ثبت نشده است.</p>
             ) : (
               <div className="space-y-2.5 max-h-80 overflow-y-auto">
-                {notifications.map((n) => (
+                {(notifications || []).map((n) => (
                   <div
                     key={n.id}
                     className={`p-3 rounded-lg border text-xs space-y-1 ${

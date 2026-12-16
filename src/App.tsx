@@ -89,7 +89,7 @@ export function AppContent() {
     setProductsLoading(true);
     try {
       const res = await api.getProducts();
-      setProducts(res.products);
+      setProducts(Array.isArray(res?.products) ? res.products : []);
     } finally {
       setProductsLoading(false);
     }
@@ -98,38 +98,56 @@ export function AppContent() {
   useEffect(() => {
     testFirestoreConnection().catch(() => {});
     loadProducts().catch(() => {});
-    api.getSettings().then(setSettings).catch(() => {});
-    api.getSystemStatus().then(setSystemStatus).catch(() => {});
+    api.getSettings().then((s) => {
+      if (s && typeof s === 'object' && Array.isArray(s.requiredFormFields)) {
+        setSettings(s);
+      }
+    }).catch(() => {});
+    api.getSystemStatus().then((st) => {
+      if (st && typeof st === 'object') {
+        setSystemStatus(st);
+      }
+    }).catch(() => {});
     api
       .getMe()
       .then((res) => {
+        if (!res?.user) return;
         setUser(res.user);
         setDraft((d) => ({
           ...d,
-          customerName: d.customerName || res.user.fullName,
-          customerEmail: d.customerEmail || res.user.email,
-          recipientName: d.recipientName || res.user.fullName,
-          recipientPhone: d.recipientPhone || res.user.phone,
+          customerName: d.customerName || res.user.fullName || '',
+          customerEmail: d.customerEmail || res.user.email || '',
+          recipientName: d.recipientName || res.user.fullName || '',
+          recipientPhone: d.recipientPhone || res.user.phone || '',
         }));
       })
       .catch(() => {});
     api
       .getCart()
-      .then((res) => setCart(res.items))
+      .then((res) => setCart(Array.isArray(res?.items) ? res.items : []))
       .catch(() => {});
     api
       .getAdminMe()
-      .then((res) => setAdmin(res.admin))
+      .then((res) => {
+        if (res?.admin) setAdmin(res.admin);
+      })
       .catch(() => {});
   }, []);
 
+  const safeProducts = Array.isArray(products) ? products : [];
+  const safeCart = Array.isArray(cart) ? cart : [];
+
   const handleUpdateCart = async (next: CartItem[]) => {
-    setCart(next);
-    await api.saveCart(next);
+    const validNext = Array.isArray(next) ? next : [];
+    setCart(validNext);
+    const saved = await api.saveCart(validNext);
+    if (Array.isArray(saved?.items)) {
+      setCart(saved.items);
+    }
   };
 
   const handleAddToCart = async (item: CartItem) => {
-    const next = [...cart, item];
+    const next = [...safeCart, item];
     await handleUpdateCart(next);
   };
 
@@ -162,11 +180,11 @@ export function AppContent() {
   // Determine active storefront view
   let pageNode: React.ReactNode = null;
   if (pathname === '/') {
-    pageNode = <HomePage products={products} loading={productsLoading} onNavigate={navigate} />;
+    pageNode = <HomePage products={safeProducts} loading={productsLoading} onNavigate={navigate} />;
   } else if (pathname === '/products') {
     pageNode = (
       <ProductsPage
-        products={products}
+        products={safeProducts}
         loading={productsLoading}
         initialQuery={searchParams.get('q') || ''}
         onNavigate={navigate}
@@ -175,7 +193,7 @@ export function AppContent() {
   } else if (pathname.startsWith('/products/')) {
     const idOrSku = decodeURIComponent(pathname.replace('/products/', ''));
     const found =
-      products.find((p) => p.id === idOrSku || p.sku.toLowerCase() === idOrSku.toLowerCase()) || null;
+      safeProducts.find((p) => p.id === idOrSku || (p.sku || '').toLowerCase() === idOrSku.toLowerCase()) || null;
     pageNode = (
       <ProductDetailPage
         product={found}
@@ -187,8 +205,8 @@ export function AppContent() {
   } else if (pathname === '/cart') {
     pageNode = (
       <CartPage
-        cart={cart}
-        products={products}
+        cart={safeCart}
+        products={safeProducts}
         onUpdateCart={handleUpdateCart}
         onNavigate={navigate}
       />
@@ -204,8 +222,8 @@ export function AppContent() {
       <OrderFlowPage
         mode={flowMode}
         user={user}
-        cart={cart}
-        products={products}
+        cart={safeCart}
+        products={safeProducts}
         settings={settings}
         systemStatus={systemStatus}
         draft={draft}
@@ -326,7 +344,7 @@ export function AppContent() {
             className="px-4 py-2 rounded-lg bg-[#143D33] text-[#FBF8F3] text-xs font-medium hover:bg-[#1B4D3E] transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 tabular-nums"
           >
             <ShoppingBag className="w-4 h-4" />
-            <span>سبد خرید ({toPersianDigits(cart.length)})</span>
+            <span>سبد خرید ({toPersianDigits(safeCart.length)})</span>
           </button>
         </div>
 
@@ -391,12 +409,15 @@ export function AppContent() {
           setAuthModalOpen(false);
           setDraft((d) => ({
             ...d,
-            customerName: d.customerName || u.fullName,
-            customerEmail: d.customerEmail || u.email,
-            recipientName: d.recipientName || u.fullName,
-            recipientPhone: d.recipientPhone || u.phone,
+            customerName: d.customerName || u.fullName || '',
+            customerEmail: d.customerEmail || u.email || '',
+            recipientName: d.recipientName || u.fullName || '',
+            recipientPhone: d.recipientPhone || u.phone || '',
           }));
-          api.getCart().then((r) => setCart(r.items)).catch(() => {});
+          api
+            .getCart()
+            .then((r) => setCart(Array.isArray(r?.items) ? r.items : []))
+            .catch(() => {});
         }}
       />
     </div>

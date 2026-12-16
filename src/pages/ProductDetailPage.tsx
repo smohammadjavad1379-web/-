@@ -27,10 +27,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   useEffect(() => {
     if (!product) return;
     setSelectedImageIdx(0);
-    setQuantity(product.minOrderQty);
+    setQuantity(product.minOrderQty || 1);
     const defaults: Record<string, string> = {};
-    for (const opt of product.options) {
-      if (opt.choices[0]) {
+    for (const opt of Array.isArray(product.options) ? product.options : []) {
+      if (opt.choices?.[0]) {
         defaults[opt.id] = opt.choices[0].label;
       }
     }
@@ -63,9 +63,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     );
   }
 
-  const optionsDelta = product.options.reduce((sum, group) => {
+  const productImages = Array.isArray(product.images) ? product.images : [];
+  const productOptions = Array.isArray(product.options) ? product.options : [];
+
+  const optionsDelta = productOptions.reduce((sum, group) => {
     const chosen = selectedOptions[group.id];
-    const match = group.choices.find((c) => c.label === chosen);
+    const match = (Array.isArray(group.choices) ? group.choices : []).find((c) => c.label === chosen);
     return sum + (match?.priceDelta || 0);
   }, 0);
 
@@ -109,15 +112,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         <div className="lg:col-span-6 space-y-3 lg:sticky lg:top-24">
           <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[#E5DDD0] bg-[#F4EDE2]">
             <SafeImage
-              src={product.images[selectedImageIdx] || product.images[0]}
+              src={productImages[selectedImageIdx] || productImages[0]}
               alt={product.name}
               fallbackLabel={product.sku}
               className="w-full h-full object-cover"
             />
           </div>
-          {product.images.length > 1 && (
+          {productImages.length > 1 && (
             <div className="flex items-center gap-3 overflow-x-auto pb-1">
-              {product.images.map((img, idx) => (
+              {productImages.map((img, idx) => (
                 <button
                   key={`${img}-${idx}`}
                   type="button"
@@ -182,15 +185,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
 
           {/* Options */}
-          {product.options.length > 0 && (
+          {productOptions.length > 0 && (
             <div className="space-y-4">
-              {product.options.map((group) => (
+              {productOptions.map((group) => (
                 <div key={group.id} className="space-y-2">
                   <label className="block text-sm font-semibold text-[#142620]">
                     {group.name} {group.required && <span className="text-[#9B2C2C]">*</span>}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {group.choices.map((choice) => {
+                    {(Array.isArray(group.choices) ? group.choices : []).map((choice) => {
                       const active = selectedOptions[group.id] === choice.label;
                       return (
                         <button

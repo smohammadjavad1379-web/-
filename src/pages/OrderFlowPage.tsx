@@ -86,20 +86,26 @@ export const OrderFlowPage: React.FC<OrderFlowPageProps> = ({
 
   const isReq = (field: string) => requiredSet.has(field);
 
+  const safeCart = Array.isArray(cart) ? cart : [];
+  const safeProducts = Array.isArray(products) ? products : [];
+  const safeAttachments = Array.isArray(draft?.attachments) ? draft.attachments : [];
+
   const enrichedCart = useMemo(() => {
-    return cart
+    return safeCart
       .map((item) => {
-        const product = products.find((p) => p.id === item.productId);
+        const product = safeProducts.find((p) => p.id === item.productId);
         if (!product) return null;
-        const delta = product.options.reduce((s, g) => {
-          const m = g.choices.find((c) => c.label === item.selectedOptions[g.id]);
+        const productOptions = Array.isArray(product.options) ? product.options : [];
+        const selectedOpts = item.selectedOptions || {};
+        const delta = productOptions.reduce((s, g) => {
+          const m = (Array.isArray(g.choices) ? g.choices : []).find((c) => c.label === selectedOpts[g.id]);
           return s + (m?.priceDelta || 0);
         }, 0);
         const unit = product.pricingMode === 'fixed' && product.unitPrice !== null ? product.unitPrice + delta : null;
         return { item, product, unit, lineTotal: unit !== null ? unit * item.quantity : null };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
-  }, [cart, products]);
+  }, [safeCart, safeProducts]);
 
   const maxPrepDays = enrichedCart.reduce((m, e) => Math.max(m, e.product.estimatedPrepDays), 0);
   const daysLeft = draft.weddingDateJalali ? daysUntilJalaliDate(draft.weddingDateJalali) : null;
@@ -806,9 +812,9 @@ export const OrderFlowPage: React.FC<OrderFlowPageProps> = ({
                     />
                   </label>
                 </div>
-                {draft.attachments.length > 0 && (
+                {safeAttachments.length > 0 && (
                   <ul className="space-y-1.5 text-xs">
-                    {draft.attachments.map((att) => (
+                    {safeAttachments.map((att) => (
                       <li
                         key={att.id}
                         className="flex items-center justify-between bg-white border border-[#E5DDD0] rounded-lg px-3 py-2"
@@ -822,7 +828,7 @@ export const OrderFlowPage: React.FC<OrderFlowPageProps> = ({
                           onClick={() =>
                             setDraft((p) => ({
                               ...p,
-                              attachments: p.attachments.filter((x) => x.id !== att.id),
+                              attachments: (Array.isArray(p.attachments) ? p.attachments : []).filter((x) => x.id !== att.id),
                             }))
                           }
                           className="text-[#8C1D1D] hover:underline inline-flex items-center gap-1"

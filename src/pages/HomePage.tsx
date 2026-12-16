@@ -11,6 +11,7 @@ interface HomePageProps {
 }
 
 export const HomePage: React.FC<HomePageProps> = ({ products, loading, onNavigate }) => {
+  const safeProducts = Array.isArray(products) ? products : [];
   const [skuSearch, setSkuSearch] = useState('');
 
   const handleQuickSearch = (e: React.FormEvent) => {
@@ -120,14 +121,14 @@ export const HomePage: React.FC<HomePageProps> = ({ products, loading, onNavigat
               </div>
             ))}
           </div>
-        ) : products.length === 0 ? (
+        ) : safeProducts.length === 0 ? (
           <div className="bg-white border border-[#E5DDD0] rounded-xl p-10 text-center space-y-3">
             <p className="text-base font-medium text-[#142620]">در حال حاضر محصول فعالی برای نمایش وجود ندارد.</p>
             <p className="text-sm text-[#4E5E57]">لطفاً کمی بعد مراجعه کنید یا از طریق بخش تماس با ما در ارتباط باشید.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {products.slice(0, 4).map((product) => (
+            {safeProducts.slice(0, 4).map((product) => (
               <article
                 key={product.id}
                 className="group bg-white border border-[#E5DDD0] rounded-xl overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5"
@@ -138,7 +139,7 @@ export const HomePage: React.FC<HomePageProps> = ({ products, loading, onNavigat
                   className="aspect-[4/3] w-full overflow-hidden bg-[#F4EDE2] text-right"
                 >
                   <SafeImage
-                    src={product.images[0]}
+                    src={product.images?.[0]}
                     alt={product.name}
                     fallbackLabel={product.sku}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"

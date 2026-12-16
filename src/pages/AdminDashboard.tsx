@@ -123,19 +123,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         api.getAdminNotifications(),
         api.getAdminStaff(),
       ]);
-      setCounts(dashRes.counts);
-      setOrders(ordRes.orders);
-      setNotifications(ntfRes.notifications);
-      setStaff(staffRes.staff);
+      setCounts(dashRes?.counts && typeof dashRes.counts === 'object' ? dashRes.counts : {});
+      setOrders(Array.isArray(ordRes?.orders) ? ordRes.orders : []);
+      setNotifications(Array.isArray(ntfRes?.notifications) ? ntfRes.notifications : []);
+      setStaff(Array.isArray(staffRes?.staff) ? staffRes.staff : []);
       if (admin.role === 'owner') {
         const [prodRes, setRes, logRes] = await Promise.all([
           api.getAdminProducts(),
           api.getAdminSettings(),
           api.getAuditLogs(),
         ]);
-        setProducts(prodRes.products);
-        setSettings(setRes);
-        setAuditLogs(logRes.logs);
+        setProducts(Array.isArray(prodRes?.products) ? prodRes.products : []);
+        setSettings(setRes && typeof setRes === 'object' ? setRes : null);
+        setAuditLogs(Array.isArray(logRes?.logs) ? logRes.logs : []);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'خطا در بارگذاری پنل مدیریت.');
@@ -150,7 +150,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       q: searchQuery,
       weddingDate: weddingFilter,
     });
-    setOrders(res.orders);
+    setOrders(Array.isArray(res?.orders) ? res.orders : []);
   };
 
   useEffect(() => {
@@ -705,14 +705,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0EAE0]">
-                  {orders.length === 0 ? (
+                  {(orders || []).length === 0 ? (
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-[#4E5E57]">
                         سفارشی با این فیلتر یافت نشد.
                       </td>
                     </tr>
                   ) : (
-                    orders.map((o) => (
+                    (orders || []).map((o) => (
                       <tr key={o.id} className="hover:bg-[#FBF8F3]">
                         <td className="p-3.5 font-mono font-bold text-[#143D33]" dir="ltr">
                           {o.orderNumber}
@@ -725,17 +725,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </td>
                         <td className="p-3.5">
                           <div>
-                            {o.ceremonyInfo.brideName} و {o.ceremonyInfo.groomName}
+                            {o.ceremonyInfo?.brideName} و {o.ceremonyInfo?.groomName}
                           </div>
                           <div className="text-[#8C7B65] tabular-nums">
-                            {toPersianDigits(o.ceremonyInfo.weddingDateJalali)}
+                            {toPersianDigits(o.ceremonyInfo?.weddingDateJalali || '—')}
                             {o.isUrgentWedding && (
                               <span className="text-[#8C1D1D] font-bold mr-1"> (فوری)</span>
                             )}
                           </div>
                         </td>
                         <td className="p-3.5 tabular-nums">
-                          {o.items.map((i) => `${i.sku} (${toPersianDigits(i.quantity)})`).join('، ')}
+                          {(o.items || []).map((i) => `${i.sku} (${toPersianDigits(i.quantity)})`).join('، ')}
                         </td>
                         <td className="p-3.5 font-semibold tabular-nums">
                           {o.totalAmount !== null ? formatToman(o.totalAmount) : 'استعلام قیمت'}
@@ -919,9 +919,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </p>
                 <p>زمان تحویل درخواستی: {selectedOrder.cardText.desiredDeliveryJalali || '—'}</p>
                 <p className="text-[#142620]">یادداشت مشتری برای طراح: {selectedOrder.cardText.designerNotes || '—'}</p>
-                {selectedOrder.attachments.length > 0 && (
+                {(selectedOrder.attachments || []).length > 0 && (
                   <div className="pt-2 flex flex-wrap gap-2">
-                    {selectedOrder.attachments.map((att) => (
+                    {(selectedOrder.attachments || []).map((att) => (
                       <a
                         key={att.id}
                         href={att.url}
@@ -1110,9 +1110,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </label>
 
-                  {selectedOrder.designVersions.length > 0 && (
+                  {(selectedOrder.designVersions || []).length > 0 && (
                     <div className="space-y-2 pt-2 border-t border-[#F0EAE0] text-xs">
-                      {selectedOrder.designVersions.map((v) => (
+                      {(selectedOrder.designVersions || []).map((v) => (
                         <div key={v.version} className="p-2.5 rounded-lg bg-[#FBF8F3] border border-[#E5DDD0] flex justify-between gap-2">
                           <div>
                             <strong>نسخه {toPersianDigits(v.version)}</strong> ({v.fileName}) —{' '}
@@ -1177,9 +1177,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ثبت پیام
                   </button>
 
-                  {selectedOrder.notes.length > 0 && (
+                  {(selectedOrder.notes || []).length > 0 && (
                     <div className="space-y-2 pt-2 border-t border-[#F0EAE0] max-h-56 overflow-y-auto text-xs">
-                      {selectedOrder.notes.map((n) => (
+                      {(selectedOrder.notes || []).map((n) => (
                         <div key={n.id} className="p-2.5 rounded-lg border border-[#E5DDD0] bg-[#FBF8F3] space-y-1">
                           <div className="flex justify-between text-[#8C7B65]">
                             <span>
@@ -1625,7 +1625,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <h2 className="text-xl font-bold text-[#143D33]">تنظیمات فیلدهای اجباری فرم سفارش</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 {Object.entries(FORM_FIELD_LABELS).map(([fieldKey, label]) => {
-                  const checked = settings.requiredFormFields.includes(fieldKey);
+                  const currentRequired = Array.isArray(settings.requiredFormFields) ? settings.requiredFormFields : [];
+                  const checked = currentRequired.includes(fieldKey);
                   return (
                     <label key={fieldKey} className="flex items-center gap-2 p-2.5 rounded-lg border border-[#E5DDD0]">
                       <input
@@ -1633,8 +1634,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         checked={checked}
                         onChange={(e) => {
                           const next = e.target.checked
-                            ? [...settings.requiredFormFields, fieldKey]
-                            : settings.requiredFormFields.filter((f) => f !== fieldKey);
+                            ? [...currentRequired, fieldKey]
+                            : currentRequired.filter((f) => f !== fieldKey);
                           setSettings({ ...settings, requiredFormFields: next });
                         }}
                       />

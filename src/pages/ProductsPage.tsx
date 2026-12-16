@@ -17,28 +17,31 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
   initialQuery = '',
   onNavigate,
 }) => {
+  const safeProducts = Array.isArray(products) ? products : [];
   const [search, setSearch] = useState(initialQuery);
   const [selectedCategory, setSelectedCategory] = useState('همه');
 
   const categories = useMemo(() => {
     const set = new Set<string>();
-    products.forEach((p) => set.add(p.category));
+    safeProducts.forEach((p) => {
+      if (p?.category) set.add(p.category);
+    });
     return ['همه', ...Array.from(set)];
-  }, [products]);
+  }, [safeProducts]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    return safeProducts.filter((p) => {
       if (selectedCategory !== 'همه' && p.category !== selectedCategory) return false;
       if (!q) return true;
       return (
-        p.sku.toLowerCase().includes(q) ||
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q)
+        (p.sku || '').toLowerCase().includes(q) ||
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q) ||
+        (p.description || '').toLowerCase().includes(q)
       );
     });
-  }, [products, search, selectedCategory]);
+  }, [safeProducts, search, selectedCategory]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-8">
@@ -115,7 +118,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({
                   className="aspect-[4/3] w-full overflow-hidden bg-[#F4EDE2] block"
                 >
                   <SafeImage
-                    src={product.images[0]}
+                    src={product.images?.[0]}
                     alt={product.name}
                     fallbackLabel={product.sku}
                     className="w-full h-full object-cover"

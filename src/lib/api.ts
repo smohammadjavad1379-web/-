@@ -27,6 +27,9 @@ export function setAdminMemoryToken(token: string | null) {
 
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json');
+  }
   if (!headers.has('X-Requested-With')) {
     headers.set('X-Requested-With', 'XMLHttpRequest');
   }
@@ -47,7 +50,8 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   });
 
   const contentType = res.headers.get('content-type') || '';
-  const data = contentType.includes('application/json') ? await res.json() : await res.text();
+  const isJson = contentType.includes('application/json');
+  const data = isJson ? await res.json().catch(() => null) : await res.text().catch(() => '');
 
   if (!res.ok) {
     const errMsg =
@@ -60,6 +64,10 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
     }
     err.status = res.status;
     throw err;
+  }
+
+  if (!isJson || !data || typeof data !== 'object') {
+    throw new Error('پاسخ نامعتبر از سرور دریافت شد. لطفاً دوباره تلاش کنید.');
   }
 
   return data as T;

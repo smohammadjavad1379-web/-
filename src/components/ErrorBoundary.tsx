@@ -18,6 +18,10 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     };
   }
 
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('UI ErrorBoundary caught error:', error, info.componentStack);
+  }
+
   render() {
     if (this.state.hasError) {
       return (
@@ -25,13 +29,24 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           <div className="max-w-md w-full bg-white border border-[#E6DFD3] rounded-xl p-6 text-right space-y-4">
             <h2 className="text-lg font-bold text-[#143D33]">خطایی در بارگذاری رخ داد</h2>
             <p className="text-sm text-[#4B5550] leading-7">{this.state.errorMessage}</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-[#143D33] text-[#FBF8F3] rounded-lg text-sm font-medium hover:bg-[#1B4D3E] transition-colors"
-            >
-              بارگذاری مجدد صفحه
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 bg-[#143D33] text-[#FBF8F3] rounded-lg text-sm font-medium hover:bg-[#1B4D3E] transition-colors"
+              >
+                بارگذاری مجدد صفحه
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = '/';
+                }}
+                className="px-4 py-2 border border-[#D8CFC0] text-[#142620] rounded-lg text-sm font-medium hover:bg-[#F4EDE2] transition-colors"
+              >
+                بازگشت به صفحه اصلی
+              </button>
+            </div>
           </div>
         </div>
       );

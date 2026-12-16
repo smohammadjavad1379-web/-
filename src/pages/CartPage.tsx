@@ -12,13 +12,18 @@ interface CartPageProps {
 }
 
 export const CartPage: React.FC<CartPageProps> = ({ cart, products, onUpdateCart, onNavigate }) => {
-  const enriched = cart
+  const safeCart = Array.isArray(cart) ? cart : [];
+  const safeProducts = Array.isArray(products) ? products : [];
+
+  const enriched = safeCart
     .map((item) => {
-      const product = products.find((p) => p.id === item.productId);
+      const product = safeProducts.find((p) => p.id === item.productId);
       if (!product) return null;
-      const optionsDelta = product.options.reduce((sum, g) => {
-        const chosen = item.selectedOptions[g.id];
-        const m = g.choices.find((c) => c.label === chosen);
+      const productOptions = Array.isArray(product.options) ? product.options : [];
+      const selectedOpts = item.selectedOptions || {};
+      const optionsDelta = productOptions.reduce((sum, g) => {
+        const chosen = selectedOpts[g.id];
+        const m = (Array.isArray(g.choices) ? g.choices : []).find((c) => c.label === chosen);
         return sum + (m?.priceDelta || 0);
       }, 0);
       const unitPrice =
@@ -33,11 +38,11 @@ export const CartPage: React.FC<CartPageProps> = ({ cart, products, onUpdateCart
 
   const updateQty = (cartItemId: string, minQty: number, nextQty: number) => {
     const safe = Math.max(minQty, Math.min(10000, Math.floor(nextQty || minQty)));
-    onUpdateCart(cart.map((c) => (c.cartItemId === cartItemId ? { ...c, quantity: safe } : c)));
+    onUpdateCart(safeCart.map((c) => (c.cartItemId === cartItemId ? { ...c, quantity: safe } : c)));
   };
 
   const removeItem = (cartItemId: string) => {
-    onUpdateCart(cart.filter((c) => c.cartItemId !== cartItemId));
+    onUpdateCart(safeCart.filter((c) => c.cartItemId !== cartItemId));
   };
 
   return (
@@ -79,7 +84,7 @@ export const CartPage: React.FC<CartPageProps> = ({ cart, products, onUpdateCart
                 className="bg-white border border-[#E5DDD0] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row gap-4"
               >
                 <div className="w-full sm:w-32 h-24 rounded-lg overflow-hidden bg-[#F4EDE2] shrink-0">
-                  <SafeImage src={product.images[0]} alt={product.name} className="w-full h-full object-cover" />
+                  <SafeImage src={product.images?.[0]} alt={product.name} className="w-full h-full object-cover" />
                 </div>
                 <div className="flex-1 space-y-2">
                   <div className="flex items-start justify-between gap-2">
@@ -101,8 +106,8 @@ export const CartPage: React.FC<CartPageProps> = ({ cart, products, onUpdateCart
                   </div>
 
                   <div className="text-xs text-[#4E5E57] flex flex-wrap gap-x-3 gap-y-1">
-                    {Object.entries(item.selectedOptions).map(([k, v]) => {
-                      const groupName = product.options.find((o) => o.id === k)?.name || k;
+                    {Object.entries(item.selectedOptions || {}).map(([k, v]) => {
+                      const groupName = (Array.isArray(product.options) ? product.options : []).find((o) => o.id === k)?.name || k;
                       return (
                         <span key={k}>
                           {groupName}: <strong className="text-[#142620]">{v}</strong>

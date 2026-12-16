@@ -2298,6 +2298,10 @@ app.get('/api/admin/audit-logs', (req, res) => {
 // Vite / Static Frontend Serving
 // ============================================================================
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'مسیر API یافت نشد.' });
+});
+
 async function startServer() {
   const httpServer = http.createServer(app);
 
