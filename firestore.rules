@@ -1,0 +1,317 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAccount() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.phone_number != null
+      );
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'smohammadjavad1379@gmail.com';
+    }
+
+    function adminDoc() {
+      return get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data;
+    }
+
+    function hasActiveAdminDoc() {
+      return isVerifiedAccount()
+        && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid))
+        && adminDoc().active == true;
+    }
+
+    function isOwnerAdmin() {
+      return isBootstrappedOwner() || (hasActiveAdminDoc() && adminDoc().role == 'owner');
+    }
+
+    function isProductionStaff() {
+      return hasActiveAdminDoc() && adminDoc().role == 'production';
+    }
+
+    function isDesignerStaff() {
+      return hasActiveAdminDoc() && adminDoc().role == 'designer';
+    }
+
+    function isAdmin() {
+      return isOwnerAdmin() || isProductionStaff();
+    }
+
+    // Entity Validation Helpers
+    function isValidProduct(data) {
+      return data.keys().hasAll(['sku', 'name', 'category', 'pricingMode', 'minOrderQty', 'estimatedPrepDays', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sku', 'name', 'category', 'description', 'pricingMode', 'unitPrice', 'minOrderQty', 'estimatedPrepDays', 'active', 'isDemoSample', 'images', 'options', 'createdAt', 'updatedAt'])
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[A-Z0-9\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && data.pricingMode in ['fixed', 'quote_required']
+        && (!('unitPrice' in data) || (data.unitPrice is number && data.unitPrice >= 0))
+        && data.minOrderQty is int && data.minOrderQty >= 1 && data.minOrderQty <= 10000
+        && data.estimatedPrepDays is int && data.estimatedPrepDays >= 1 && data.estimatedPrepDays <= 180
+        && data.active is bool
+        && (!('isDemoSample' in data) || data.isDemoSample is bool)
+        && (!('images' in data) || (data.images is list && data.images.size() <= 10))
+        && (!('options' in data) || (data.options is list && data.options.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'phone', 'phoneVerified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'phone', 'fullName', 'email', 'phoneVerified', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 16
+        && (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 120))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.phoneVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == adminId && data.uid.size() >= 4 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && data.role in ['owner', 'designer', 'production']
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderNumber', 'customerUid', 'customerPhone', 'customerName', 'status', 'paymentStatus', 'proofApprovedByCustomer', 'weddingDateJalali', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'orderNumber', 'customerUid', 'customerPhone', 'customerName', 'customerEmail',
+          'status', 'paymentStatus', 'assignedDesignerUid', 'assignedProductionUid',
+          'totalAmount', 'proofApprovedByCustomer', 'weddingDateJalali',
+          'ceremonyInfo', 'items', 'cardText', 'deliveryInfo', 'customerReply',
+          'designVersions', 'internalNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 8 && data.orderNumber.size() <= 32 && data.orderNumber.matches('^KAB-[0-9]{4}-[0-9]{6}$')
+        && data.customerUid is string && data.customerUid.size() >= 4 && data.customerUid.size() <= 128
+        && data.customerPhone is string && data.customerPhone.size() >= 10 && data.customerPhone.size() <= 16
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 160))
+        && data.status in [
+          'new_order', 'needs_info', 'awaiting_quote', 'awaiting_payment',
+          'in_design', 'proof_ready', 'revision_requested', 'approved_for_print',
+          'in_print', 'ready_to_ship', 'shipped', 'completed', 'cancelled'
+        ]
+        && data.paymentStatus in ['unpaid', 'quote_pending', 'paid', 'refunded']
+        && (!('assignedDesignerUid' in data) || (data.assignedDesignerUid is string && data.assignedDesignerUid.size() <= 128))
+        && (!('assignedProductionUid' in data) || (data.assignedProductionUid is string && data.assignedProductionUid.size() <= 128))
+        && (!('totalAmount' in data) || (data.totalAmount is number && data.totalAmount >= 0))
+        && data.proofApprovedByCustomer is bool
+        && data.weddingDateJalali is string && data.weddingDateJalali.size() >= 8 && data.weddingDateJalali.size() <= 12
+        && (!('items' in data) || (data.items is list && data.items.size() >= 1 && data.items.size() <= 20))
+        && (!('designVersions' in data) || (data.designVersions is list && data.designVersions.size() <= 30))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['targetScope', 'targetUid', 'orderId', 'title', 'message', 'channel', 'deliveryStatus', 'read', 'createdAt'])
+        && data.keys().hasOnly(['targetScope', 'targetUid', 'orderId', 'title', 'message', 'channel', 'deliveryStatus', 'read', 'createdAt'])
+        && data.targetScope in ['admin', 'customer']
+        && data.targetUid is string && data.targetUid.size() >= 2 && data.targetUid.size() <= 128
+        && data.orderId is string && data.orderId.size() >= 2 && data.orderId.size() <= 128
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 600
+        && data.channel in ['in_app', 'sms', 'email']
+        && data.deliveryStatus in ['recorded', 'sent', 'failed', 'not_configured']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && data.actorUid is string && data.actorUid.size() >= 2 && data.actorUid.size() <= 128
+        && data.actorRole in ['customer', 'owner', 'designer', 'production', 'system']
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 120
+        && data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 60
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['storeName', 'urgentDaysThreshold', 'requiredFormFields', 'updatedAt'])
+        && data.keys().hasOnly(['storeName', 'urgentDaysThreshold', 'requiredFormFields', 'updatedAt'])
+        && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 120
+        && data.urgentDaysThreshold is int && data.urgentDaysThreshold >= 1 && data.urgentDaysThreshold <= 90
+        && data.requiredFormFields is list && data.requiredFormFields.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Products (Public catalog for active items; full management by Owner Admin)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().active == true || isOwnerAdmin() || isAdmin());
+      allow list: if resource.data.active == true || isOwnerAdmin() || isAdmin();
+      allow create: if isValidId(productId) && isOwnerAdmin() && isValidProduct(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isOwnerAdmin() && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isOwnerAdmin();
+    }
+
+    // 2. Users (PII isolated strictly to Owner of profile or Owner Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedAccount() && (request.auth.uid == userId || isOwnerAdmin());
+      allow list: if isOwnerAdmin();
+      allow create: if isValidId(userId) && isVerifiedAccount() && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedAccount() && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().phone == existing().phone
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isOwnerAdmin();
+    }
+
+    // 3. Admin Users (Server / Owner Admin controlled only; never self-assigned)
+    match /adminUsers/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedAccount() && (request.auth.uid == adminId || isOwnerAdmin());
+      allow list: if isOwnerAdmin();
+      allow create: if isValidId(adminId) && isOwnerAdmin() && isValidAdminUser(incoming(), adminId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(adminId) && isOwnerAdmin() && isValidAdminUser(incoming(), adminId)
+        && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(adminId) && isOwnerAdmin();
+    }
+
+    // 4. Orders (Strict ownership & assigned designer isolation + print approval lock)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isVerifiedAccount() && (
+        existing().customerUid == request.auth.uid ||
+        isAdmin() ||
+        (isDesignerStaff() && existing().assignedDesignerUid == request.auth.uid)
+      );
+      allow list: if isVerifiedAccount() && (
+        resource.data.customerUid == request.auth.uid ||
+        isAdmin() ||
+        (isDesignerStaff() && resource.data.assignedDesignerUid == request.auth.uid)
+      );
+      allow create: if isValidId(orderId) && isVerifiedAccount()
+        && isValidOrder(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().status in ['new_order', 'awaiting_quote']
+        && incoming().paymentStatus in ['unpaid', 'quote_pending']
+        && incoming().proofApprovedByCustomer == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isVerifiedAccount() && isValidOrder(incoming())
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Owner Admin / Production Staff (print requires proof approval unless Owner explicitly overrides)
+          (isOwnerAdmin()) ||
+          (isProductionStaff() && (incoming().status != 'in_print' || incoming().proofApprovedByCustomer == true)) ||
+          // Tier 2: Assigned Designer (can upload design versions & update to proof_ready, never pricing/print)
+          (isDesignerStaff()
+            && existing().assignedDesignerUid == request.auth.uid
+            && existing().status != 'completed'
+            && existing().status != 'cancelled'
+            && incoming().status in ['in_design', 'proof_ready']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'designVersions', 'updatedAt'])) ||
+          // Tier 3: Customer Actions (reply to info request, or approve/request revision on proof)
+          (existing().customerUid == request.auth.uid
+            && existing().status != 'completed'
+            && existing().status != 'cancelled'
+            && (
+              (existing().status == 'needs_info'
+                && incoming().status == 'new_order'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['customerReply', 'status', 'updatedAt'])) ||
+              (existing().status == 'proof_ready'
+                && incoming().status == 'approved_for_print'
+                && incoming().proofApprovedByCustomer == true
+                && incoming().diff(existing()).affectedKeys().hasOnly(['proofApprovedByCustomer', 'status', 'updatedAt'])) ||
+              (existing().status == 'proof_ready'
+                && incoming().status == 'revision_requested'
+                && incoming().proofApprovedByCustomer == false
+                && incoming().diff(existing()).affectedKeys().hasOnly(['customerReply', 'proofApprovedByCustomer', 'status', 'updatedAt']))
+            ))
+        );
+      allow delete: if false;
+    }
+
+    // 5. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isVerifiedAccount() && (
+        existing().targetUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedAccount() && (
+        resource.data.targetUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isVerifiedAccount() && isValidNotification(incoming())
+        && (existing().targetUid == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    // 6. Audit Logs (Append-only for verified actions, readable only by Owner Admin)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isOwnerAdmin();
+      allow list: if isOwnerAdmin();
+      allow create: if isValidId(logId) && isVerifiedAccount() && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 7. Store Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create, update: if isValidId(settingId) && isOwnerAdmin() && isValidSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 8. OTP Challenges (Strictly server-only; never accessible from client)
+    match /otpChallenges/{challengeId} {
+      allow read, write: if false;
+    }
+
+    // 9. Startup Connection Health Check (read-only ping)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+  }
+}

@@ -1,0 +1,30 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidAttachment() {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)|application/pdf');
+    }
+
+    // Customer reference images / text files (only owner customer or staff)
+    match /orders/{customerUid}/{orderId}/attachments/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == customerUid;
+      allow write: if isSignedIn() && request.auth.uid == customerUid && isValidAttachment();
+    }
+
+    // Designer proof files (managed via admin/designer authenticated workflow)
+    match /orders/{customerUid}/{orderId}/proofs/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == customerUid;
+      allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

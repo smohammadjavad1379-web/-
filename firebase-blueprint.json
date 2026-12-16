@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "محصول کارت عروسی با کد یکتای کالا و گزینه‌های سفارشی‌سازی",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "pricingMode": { "type": "string", "enum": ["fixed", "quote_required"] },
+        "unitPrice": { "type": "number" },
+        "minOrderQty": { "type": "integer" },
+        "estimatedPrepDays": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "isDemoSample": { "type": "boolean" },
+        "images": { "type": "array" },
+        "options": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sku", "name", "category", "pricingMode", "minOrderQty", "estimatedPrepDays", "active", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "پروفایل مشتری با شماره موبایل تأییدشده",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 16, "pattern": "^(\\+98|0)?9[0-9]{9}$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phoneVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "phone", "phoneVerified", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "کاربر مدیریتی یا طراح یا مسئول تولید (کد دسترسی هرگز در کلاینت ذخیره نمی‌شود)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "designer", "production"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "سفارش کارت عروسی شامل snapshot محصولات، اطلاعات مراسم، متن چاپ، تحویل و وضعیت‌ها",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 8, "maxLength": 32, "pattern": "^KAB-[0-9]{4}-[0-9]{6}$" },
+        "customerUid": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerPhone": { "type": "string", "minLength": 10, "maxLength": 16 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "new_order",
+            "needs_info",
+            "awaiting_quote",
+            "awaiting_payment",
+            "in_design",
+            "proof_ready",
+            "revision_requested",
+            "approved_for_print",
+            "in_print",
+            "ready_to_ship",
+            "shipped",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "quote_pending", "paid", "refunded"] },
+        "assignedDesignerUid": { "type": "string", "maxLength": 128 },
+        "assignedProductionUid": { "type": "string", "maxLength": 128 },
+        "totalAmount": { "type": "number" },
+        "proofApprovedByCustomer": { "type": "boolean" },
+        "weddingDateJalali": { "type": "string", "minLength": 8, "maxLength": 12 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "customerUid", "customerPhone", "customerName", "status", "paymentStatus", "proofApprovedByCustomer", "weddingDateJalali", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "اعلان‌های سفارش برای پنل مدیریت و مشتری",
+      "type": "object",
+      "properties": {
+        "targetScope": { "type": "string", "enum": ["admin", "customer"] },
+        "targetUid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "orderId": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "channel": { "type": "string", "enum": ["in_app", "sms", "email"] },
+        "deliveryStatus": { "type": "string", "enum": ["recorded", "sent", "failed", "not_configured"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetScope", "targetUid", "orderId", "title", "message", "channel", "deliveryStatus", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "گزارش غیرقابل تغییر تغییرات حساس، ورودهای مدیریتی، تغییر قیمت و وضعیت",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["customer", "owner", "designer", "production", "system"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "تنظیمات عمومی فروشگاه و فیلدهای اجباری/اختیاری فرم سفارش",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "urgentDaysThreshold": { "type": "integer" },
+        "requiredFormFields": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeName", "urgentDaysThreshold", "requiredFormFields", "updatedAt"]
+    },
+    "OtpChallenge": {
+      "title": "OtpChallenge",
+      "description": "کدهای یک‌بارمصرف پیامکی (فقط سرور)",
+      "type": "object",
+      "properties": {
+        "phoneHash": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "codeHash": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "attempts": { "type": "integer" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["phoneHash", "codeHash", "attempts", "expiresAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "کاتالوگ کارت‌های عروسی و گزینه‌ها"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "اطلاعات خصوصی مشتری؛ دسترسی محدود به خود مشتری و مدیر مجاز"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "سفارش‌های ثبت‌شده؛ مشتری فقط سفارش خودش و طراح فقط سفارش اختصاص‌یافته را می‌بیند"
+    },
+    "/adminUsers/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "فهرست نقش‌های مدیریتی (کد دسترسی هرگز در این مجموعه نگهداری نمی‌شود)"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "اعلان‌های سفارش و وضعیت ارسال"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "ثبت رخدادهای امنیتی و تغییرات حساس (فقط افزودن و خواندن مدیر)"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "تنظیمات فیلدهای فرم سفارش و آستانه هشدار زمان مراسم"
+    },
+    "/otpChallenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/OtpChallenge" },
+      "description": "مسدود در کلاینت؛ فقط در دسترس سرور"
+    }
+  }
+}
